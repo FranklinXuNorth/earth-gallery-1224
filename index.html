@@ -32,4 +32,15 @@ form.onsubmit=async e=>{
  document.open();document.write(html);document.close();
  }catch{msg.textContent=['读取失败，请检查网络后重试。','未能解锁，请核对密码。','图集载入失败，请重新打开页面。'][phase];button.disabled=false;field.focus()}
 };
+function openSharedLink(){
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ const key=fragment.get('key');
+ if(!key)return;
+ history.replaceState(null,'',location.pathname+location.search);
+ if(button.disabled)return;
+ field.value=key;
+ form.requestSubmit();
+}
+window.addEventListener('hashchange',openSharedLink);
+openSharedLink();
 </script></body></html>
