@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'">
+<title>加密图集</title><style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100dvh;color:#1a2b27;background:#f3f6f5;font:15px/1.5 system-ui,sans-serif}
+form{background:white;border:1px solid #dce6e1;border-radius:20px;padding:36px;width:min(400px,92vw);box-shadow:0 12px 50px #20423608}
+svg{color:#10715f}h1{font-size:24px;margin:10px 0 24px}label{display:block;color:#475b55;font-size:14px}input,button{width:100%;font:inherit;padding:12px 14px;border-radius:9px}input{margin:6px 0 14px;border:1px solid #c2d1cc;outline-color:#157964}button{background:#106754;color:white;cursor:pointer;border:none}button:disabled{opacity:.65}
+p{margin:14px 0 0;color:#576966;font-size:13px}
+</style></head><body>
+<form><svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="13" width="22" height="16" rx="4"/><path d="M10 13V9a6 6 0 1 1 12 0v4M16 19v5"/></svg>
+<h1>加密图集</h1><label for="pw">访问密码</label><input id="pw" type="password" required autocomplete="off" autocorrect="off" spellcheck="false">
+<button type="submit">打开图集</button><p role="status">密码仅用于在本机解密。</p></form>
+<script>
+const form=document.querySelector('form'),msg=document.querySelector('p'),button=document.querySelector('button'),field=document.querySelector('input');
+form.onsubmit=async e=>{
+ e.preventDefault(); if(button.disabled)return;button.disabled=true;msg.textContent='正在读取加密图集…';
+ let phase=0;
+ try {
+ const password=new TextEncoder().encode(field.value.trim());field.value='';
+ const response=await fetch('./vault.bin',{referrerPolicy:'no-referrer'});
+ if(!response.ok)throw Error();
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ phase=1;msg.textContent='正在解密…';
+ const base=await crypto.subtle.importKey('raw',password,'PBKDF2',false,['deriveKey']);password.fill(0);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:bytes.slice(0,16)},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.subarray(28));
+ phase=2;
+ const view=new DataView(raw);let off=0;
+ function next(){let len=view.getUint32(off);off+=4;const piece=new Uint8Array(raw,off,len);off+=len;return piece}
+ const template=new TextDecoder().decode(next()),urls=[];
+ while(off<raw.byteLength)urls.push(URL.createObjectURL(new Blob([next()],{type:'image/jpeg'})));
+ const html=template.replace(/__picture_(\d+)__/g,(_,i)=>urls[Number(i)]);
+ document.open();document.write(html);document.close();
+ }catch{msg.textContent=['读取失败，请检查网络后重试。','未能解锁，请核对密码。','图集载入失败，请重新打开页面。'][phase];button.disabled=false;field.focus()}
+};
+</script></body></html>
